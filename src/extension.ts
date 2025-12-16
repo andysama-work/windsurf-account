@@ -300,9 +300,27 @@ export function activate(context: vscode.ExtensionContext) {
         }),
 
         // 删除账号
-        vscode.commands.registerCommand('windsurf.deleteAccount', async (accountId: string) => {
+        vscode.commands.registerCommand('windsurf.deleteAccount', async (item: any) => {
+            console.log('[Extension] deleteAccount 被调用，参数类型:', typeof item, '参数:', item);
+            
+            // 处理不同类型的参数
+            let accountId: string;
+            if (typeof item === 'string') {
+                // 直接传入 accountId
+                accountId = item;
+            } else if (item && item.account) {
+                // 从树视图传入的 AccountTreeItem
+                accountId = item.account.id;
+            } else {
+                console.error('[Extension] 无效的参数:', item);
+                vscode.window.showErrorMessage('无法识别账号信息');
+                return;
+            }
+
             const account = accountManager.getAccount(accountId);
             if (!account) {
+                console.error('[Extension] 找不到账号:', accountId);
+                vscode.window.showErrorMessage('找不到指定的账号');
                 return;
             }
 
