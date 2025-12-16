@@ -1,0 +1,213 @@
+{
+  "name": "windsurf-account-manager",
+  "displayName": "Windsurf Account Manager",
+  "description": "自动管理 Windsurf 账号：批量导入、自动切换、重置机器码、余额查询、API使用量统计",
+  "version": "1.0.0",
+  "publisher": "your-publisher-name",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "windsurf.importAccounts",
+        "title": "批量导入账号",
+        "icon": "$(files)"
+      },
+      {
+        "command": "windsurf.importAccountsManual",
+        "title": "Windsurf: 手动输入导入账号"
+      },
+      {
+        "command": "windsurf.switchAccount",
+        "title": "Windsurf: 切换账号"
+      },
+      {
+        "command": "windsurf.switchToAccount",
+        "title": "切换到此账号",
+        "icon": "$(arrow-right)"
+      },
+      {
+        "command": "windsurf.resetMachineId",
+        "title": "Windsurf: 重置机器码"
+      },
+      {
+        "command": "windsurf.checkBalance",
+        "title": "Windsurf: 查询余额"
+      },
+      {
+        "command": "windsurf.showApiUsage",
+        "title": "Windsurf: API使用量统计"
+      },
+      {
+        "command": "windsurf.showAccountList",
+        "title": "Windsurf: 显示账号列表"
+      },
+      {
+        "command": "windsurf.autoSwitch",
+        "title": "Windsurf: 开启/关闭自动切换"
+      },
+      {
+        "command": "windsurf.addAccountManual",
+        "title": "添加账号",
+        "icon": "$(add)"
+      },
+      {
+        "command": "windsurf.checkAccountBalance",
+        "title": "查询余额",
+        "icon": "$(sync)"
+      },
+      {
+        "command": "windsurf.refresh",
+        "title": "刷新",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "windsurf.applyPatch",
+        "title": "应用补丁",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "windsurf.checkPatchStatus",
+        "title": "Windsurf: 检查补丁状态"
+      },
+      {
+        "command": "windsurf.restorePatch",
+        "title": "恢复原始",
+        "icon": "$(debug-restart)"
+      },
+      {
+        "command": "windsurf.searchExtensionPath",
+        "title": "Windsurf: 搜索扩展文件路径"
+      },
+      {
+        "command": "windsurf.deleteAccount",
+        "title": "删除账号",
+        "icon": "$(trash)"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "windsurf-manager",
+          "title": "Windsurf Manager",
+          "icon": "resources/windsurf.svg"
+        }
+      ]
+    },
+    "views": {
+      "windsurf-manager": [
+        {
+          "id": "windsurfAccounts",
+          "name": "账号管理"
+        },
+        {
+          "id": "windsurfStats",
+          "name": "使用统计"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "windsurf.addAccountManual",
+          "when": "view == windsurfAccounts",
+          "group": "navigation@1"
+        },
+        {
+          "command": "windsurf.importAccounts",
+          "when": "view == windsurfAccounts",
+          "group": "navigation@2"
+        },
+        {
+          "command": "windsurf.refresh",
+          "when": "view == windsurfAccounts",
+          "group": "navigation@3"
+        },
+        {
+          "command": "windsurf.applyPatch",
+          "when": "view == windsurfAccounts",
+          "group": "navigation@4"
+        },
+        {
+          "command": "windsurf.restorePatch",
+          "when": "view == windsurfAccounts",
+          "group": "navigation@5"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "windsurf.switchToAccount",
+          "when": "view == windsurfAccounts && viewItem == account",
+          "group": "inline@1"
+        },
+        {
+          "command": "windsurf.deleteAccount",
+          "when": "view == windsurfAccounts && viewItem == account",
+          "group": "account@1"
+        },
+        {
+          "command": "windsurf.checkAccountBalance",
+          "when": "view == windsurfAccounts && viewItem == account",
+          "group": "account@2"
+        },
+        {
+          "command": "windsurf.checkAccountBalance",
+          "when": "view == windsurfAccounts && viewItem == accountBalance",
+          "group": "inline"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Windsurf Account Manager",
+      "properties": {
+        "windsurf.autoSwitchEnabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "是否启用自动切换账号"
+        },
+        "windsurf.autoSwitchInterval": {
+          "type": "number",
+          "default": 3600,
+          "description": "自动切换间隔（秒）"
+        },
+        "windsurf.balanceThreshold": {
+          "type": "number",
+          "default": 10,
+          "description": "余额阈值，低于此值时自动切换账号"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "pretest": "npm run compile && npm run lint",
+    "lint": "eslint src --ext ts",
+    "test": "node ./out/test/runTest.js"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "@types/tunnel": "^0.0.7",
+    "@types/uuid": "^10.0.0",
+    "@types/vscode": "^1.85.0",
+    "@typescript-eslint/eslint-plugin": "^6.13.0",
+    "@typescript-eslint/parser": "^6.13.0",
+    "eslint": "^8.54.0",
+    "typescript": "^5.3.0"
+  },
+  "dependencies": {
+    "axios": "^1.6.2",
+    "https-proxy-agent": "^7.0.6",
+    "tunnel": "^0.0.6",
+    "uuid": "^9.0.1"
+  }
+}

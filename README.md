@@ -1,0 +1,275 @@
+# Windsurf Account Manager
+
+> 🌊 一个用于管理多个 Windsurf 账号的 VS Code / Windsurf 扩展
+
+<p align="center">
+  <a href="#功能特性">功能特性</a> •
+  <a href="#安装方法">安装方法</a> •
+  <a href="#使用指南">使用指南</a> •
+  <a href="#注意事项">注意事项</a> •
+  <a href="#许可证">许可证</a>
+</p>
+
+---
+
+## 功能特性
+
+### 🔐 账号管理
+- **批量导入账号**：支持从文件批量导入账号（格式：`邮箱----密码`）
+- **手动添加账号**：通过界面手动输入邮箱和密码添加账号
+- **账号列表展示**：树形视图展示所有账号及其状态
+- **删除账号**：支持删除不需要的账号
+
+### 💰 余额查询
+- **单账号查询**：查询指定账号的剩余额度
+- **实时显示**：在账号详情中显示余额和 API 用量
+- **Firebase 认证**：通过 Firebase 获取认证 Token 查询余额
+
+### 🔄 账号切换
+- **一键切换**：右键菜单快速切换到指定账号
+- **补丁系统**：自动应用补丁实现无缝账号切换
+- **状态同步**：切换后自动更新登录状态
+
+### 🛠️ 补丁管理
+- **应用补丁**：修改 Windsurf 扩展以支持账号切换
+- **恢复原始**：一键恢复 Windsurf 扩展到原始状态
+- **自动备份**：应用补丁前自动备份原始文件
+
+### 📊 使用统计
+- **API 用量统计**：显示各账号的 API 调用次数
+- **余额监控**：实时监控账号余额变化
+
+---
+
+## 安装方法
+
+### 方式一：从源码安装
+
+1. 克隆仓库：
+```bash
+git clone https://github.com/YOUR_USERNAME/auto_windsurf.git
+cd auto_windsurf
+```
+
+2. 安装依赖：
+```bash
+npm install
+```
+
+3. 编译项目：
+```bash
+npm run compile
+```
+
+4. 在 VS Code / Windsurf 中打开项目，按 `F5` 启动调试
+
+### 方式二：下载安装包
+
+1. 从 [releases](./releases/) 文件夹下载最新的 `.vsix` 安装包
+
+2. 在 VS Code / Windsurf 中安装：
+   - 按 `Ctrl+Shift+P` 打开命令面板
+   - 输入 `Extensions: Install from VSIX...`
+   - 选择下载的 `.vsix` 文件
+   - 重启编辑器
+
+---
+
+## 使用指南
+
+### 1. 导入账号
+
+点击侧边栏的 **Windsurf Manager** 图标，然后：
+
+- **批量导入**：点击顶部工具栏的 📁 图标，选择包含账号信息的文件
+  - 文件格式：每行一个账号，格式为 `邮箱----密码`
+  
+- **手动添加**：点击顶部工具栏的 ➕ 图标，输入邮箱和密码
+
+### 2. 应用补丁
+
+首次使用需要应用补丁：
+
+1. 点击顶部工具栏的 🔌 **应用补丁** 按钮
+2. 确认应用补丁
+3. 重启 Windsurf 使补丁生效
+
+### 3. 切换账号
+
+- **方式一**：右键点击账号，选择 **切换到此账号**
+- **方式二**：展开账号详情，系统会自动登录
+
+### 4. 查询余额
+
+- 展开账号详情，点击余额行右侧的 🔄 按钮
+- 或右键账号选择 **查询余额**
+
+### 5. 恢复原始
+
+如需卸载或恢复 Windsurf 原始状态：
+
+1. 点击顶部工具栏的 🔄 **恢复原始** 按钮
+2. 重启 Windsurf
+
+---
+
+## 项目结构
+
+```
+auto_windsurf/
+├── src/
+│   ├── extension.ts          # 扩展入口
+│   ├── accountManager.ts     # 账号管理器
+│   ├── balanceChecker.ts     # 余额查询器
+│   ├── autoSwitcher.ts       # 自动切换器
+│   ├── types.ts              # 类型定义
+│   ├── services/
+│   │   ├── firebaseAuthService.ts    # Firebase 认证服务
+│   │   ├── windsurfApiService.ts     # Windsurf API 服务
+│   │   ├── windsurfAutoLoginService.ts # 自动登录服务
+│   │   └── windsurfPatchService.ts   # 补丁服务
+│   └── views/
+│       ├── accountTreeProvider.ts    # 账号树视图
+│       └── statsTreeProvider.ts      # 统计树视图
+├── resources/
+│   └── windsurf.svg          # 扩展图标
+├── package.json              # 扩展配置
+└── README.md                 # 说明文档
+```
+
+---
+
+## 技术实现
+
+### 认证流程
+
+1. **Firebase 认证**：使用邮箱密码登录 Firebase 获取 ID Token
+2. **Windsurf 注册**：使用 ID Token 调用 Windsurf API 获取 API Key
+3. **会话注入**：通过补丁注入的命令将凭据写入 Windsurf
+
+### 补丁原理
+
+补丁通过修改 Windsurf 扩展的 `extension.js` 文件：
+
+1. 注入自定义命令处理器
+2. 拦截认证流程
+3. 支持外部注入凭据
+
+### API Key 获取
+
+- **优先使用备用 Key**：内置的 Firebase API Key
+- **动态获取**：当备用 Key 失效时，自动从官网获取最新 Key
+
+---
+
+## 配置选项
+
+在 VS Code 设置中可配置以下选项：
+
+| 配置项 | 类型 | 默认值 | 说明 |
+|--------|------|--------|------|
+| `windsurf.autoSwitchEnabled` | boolean | false | 是否启用自动切换账号 |
+| `windsurf.autoSwitchInterval` | number | 3600 | 自动切换间隔（秒） |
+| `windsurf.balanceThreshold` | number | 10 | 余额阈值，低于此值时自动切换 |
+
+---
+
+## 注意事项
+
+1. **补丁风险**：应用补丁会修改 Windsurf 扩展文件，请在了解风险后使用
+2. **账号安全**：账号信息存储在本地，请妥善保管
+3. **版本兼容**：Windsurf 更新后可能需要重新应用补丁
+4. **网络要求**：需要能够访问 Firebase 和 Windsurf API
+
+---
+
+## ⚠️ 免责声明
+
+> **本项目仅供学习目的，请勿用于任何商业或非法用途！**
+
+### 声明内容
+
+1. **仅供学习**：本项目的唯一目的是学习 VS Code 扩展开发、TypeScript 编程、API 交互等技术，不鼓励也不支持任何违反服务条款的行为。
+
+2. **禁止滥用**：严禁将本项目用于：
+   - 违反 Windsurf/Codeium 服务条款的行为
+   - 任何商业目的
+   - 任何非法活动
+
+3. **风险自担**：如果您选择使用本项目，您需要自行承担所有风险和后果，包括但不限于账号封禁、服务终止等。
+
+4. **无担保**：本软件按"原样"提供，作者不提供任何形式的担保。
+
+5. **责任免除**：作者不对因使用本软件而产生的任何直接或间接损失负责。
+
+**使用本项目即表示您已阅读并同意以上声明。**
+
+---
+
+## 许可证
+
+本项目采用 [MIT License](LICENSE) 开源许可证。
+
+```
+MIT License
+
+Copyright (c) 2024
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+---
+
+## 开源地址
+
+**GitHub**：https://github.com/aixiaoxin123/windsurf-account-manager
+
+如果本项目对您有帮助，欢迎 Star ⭐
+
+---
+
+## 贡献
+
+欢迎提交 Issue 和 Pull Request！
+
+1. Fork 本仓库
+2. 创建特性分支：`git checkout -b feature/amazing-feature`
+3. 提交更改：`git commit -m 'Add amazing feature'`
+4. 推送分支：`git push origin feature/amazing-feature`
+5. 提交 Pull Request
+
+---
+
+## 致谢
+
+- [Windsurf](https://windsurf.com/) - AI 编程助手
+- [VS Code](https://code.visualstudio.com/) - 优秀的代码编辑器
+- [Firebase](https://firebase.google.com/) - 认证服务
+
+---
+
+## 🛠️ 开发工具
+
+本项目使用 [Windsurf](https://windsurf.com/) AI 编程助手辅助开发。
+
+---
+
+<p align="center">
+  <sub>⚠️ 本项目仅供学习研究使用，请勿用于商业或非法目的</sub>
+</p>
