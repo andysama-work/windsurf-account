@@ -194,17 +194,17 @@
         "windsurf.autoSwitchEnabled": {
           "type": "boolean",
           "default": false,
-          "description": "是否启用自动切换账号"
+          "description": "⚠️ 是否启用自动切换账号（实验性功能，不稳定，建议使用手动切换）"
         },
         "windsurf.autoSwitchInterval": {
           "type": "number",
           "default": 3600,
-          "description": "自动切换间隔（秒）"
+          "description": "自动切换间隔（秒），仅在启用自动切换时生效"
         },
         "windsurf.balanceThreshold": {
           "type": "number",
           "default": 10,
-          "description": "余额阈值，低于此值时自动切换账号"
+          "description": "余额阈值，低于此值时自动切换账号（仅在启用自动切换时生效）"
         }
       }
     }
@@ -215,7 +215,8 @@
     "watch": "tsc -watch -p ./",
     "pretest": "npm run compile && npm run lint",
     "lint": "eslint src --ext ts",
-    "test": "node ./out/test/runTest.js"
+    "test": "node ./out/test/runTest.js",
+    "package": "npx @vscode/vsce package"
   },
   "devDependencies": {
     "@types/node": "^20.10.0",

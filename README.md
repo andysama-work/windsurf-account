@@ -7,6 +7,7 @@
   <a href="#安装方法">安装方法</a> •
   <a href="#使用指南">使用指南</a> •
   <a href="#注意事项">注意事项</a> •
+  <a href="#开发者指南">开发者指南</a> •
   <a href="#许可证">许可证</a>
 </p>
 
@@ -26,9 +27,10 @@
 - **Firebase 认证**：通过 Firebase 获取认证 Token 查询余额
 
 ### 🔄 账号切换
-- **一键切换**：右键菜单快速切换到指定账号
+- **手动切换**：右键菜单快速切换到指定账号（推荐）
 - **补丁系统**：自动应用补丁实现无缝账号切换
-- **状态同步**：切换后自动更新登录状态
+- **状态同步**：切换后自动更新登录状态和状态栏
+- **自动切换**：⚠️ 实验性功能，默认关闭（不稳定，不建议使用）
 
 ### 🛠️ 补丁管理
 - **应用补丁**：修改 Windsurf 扩展以支持账号切换
@@ -72,6 +74,56 @@ npm run compile
    - 输入 `Extensions: Install from VSIX...`
    - 选择下载的 `.vsix` 文件
    - 重启编辑器
+
+### 方式三：自行打包
+
+如果您想自己打包扩展：
+
+1. **克隆并安装依赖**：
+```bash
+git clone https://github.com/aixiaoxin123/windsurf-account-manager.git
+cd windsurf-account-manager
+npm install
+```
+
+2. **编译并打包**：
+```bash
+# 编译 TypeScript 代码
+npm run compile
+
+# 打包扩展（项目已配置打包脚本）
+npm run package
+```
+
+这将生成 `windsurf-account-manager-1.0.0.vsix` 文件。
+
+3. **安装打包好的扩展**：
+
+**方法 1：命令行安装**
+```bash
+# VS Code
+code --install-extension windsurf-account-manager-1.0.0.vsix
+
+# Windsurf（如果支持命令行）
+windsurf --install-extension windsurf-account-manager-1.0.0.vsix
+```
+
+**方法 2：图形界面安装**
+- 打开 VS Code / Windsurf
+- 按 `Ctrl+Shift+P` (Windows/Linux) 或 `Cmd+Shift+P` (macOS)
+- 输入 `Extensions: Install from VSIX...`
+- 选择生成的 `.vsix` 文件
+- 重启编辑器
+
+**打包注意事项**：
+- ✅ 项目已配置 `npm run package` 脚本，无需手动安装 `vsce`
+- ✅ 打包前会自动运行 `npm run compile`（通过 `vscode:prepublish` 钩子）
+- ⚠️ 确保 `package.json` 中的版本号正确
+- ⚠️ 如果遇到 `LICENSE` 文件警告，可以忽略（已有 LICENSE 文件）
+- 💡 打包后的 `.vsix` 文件可以分享给其他人使用
+- 💡 可以通过修改 `package.json` 中的 `version` 字段来更新版本号
+
+📖 **详细打包指南**：查看 [PACKAGING.md](./PACKAGING.md) 了解更多打包选项和发布流程
 
 ---
 
@@ -155,6 +207,23 @@ auto_windsurf/
 2. 拦截认证流程
 3. 支持外部注入凭据
 
+### 路径检测
+
+扩展会自动检测 Windsurf 安装位置：
+
+**Windows**：
+- 优先通过进程路径检测（支持任意安装位置）
+- 标准路径：`%LOCALAPPDATA%\Programs\Windsurf`
+- 自定义路径：`D:\Windsurf`、`E:\Windsurf` 等
+- Server 模式：`%USERPROFILE%\.windsurf-server`
+
+**Linux**：
+- Server 模式：`~/.windsurf-server/bin/*`
+- 标准路径：`/opt/windsurf`、`/usr/share/windsurf`
+
+**macOS**：
+- 标准路径：`/Applications/Windsurf.app`
+
 ### API Key 获取
 
 - **优先使用备用 Key**：内置的 Firebase API Key
@@ -168,18 +237,31 @@ auto_windsurf/
 
 | 配置项 | 类型 | 默认值 | 说明 |
 |--------|------|--------|------|
-| `windsurf.autoSwitchEnabled` | boolean | false | 是否启用自动切换账号 |
-| `windsurf.autoSwitchInterval` | number | 3600 | 自动切换间隔（秒） |
-| `windsurf.balanceThreshold` | number | 10 | 余额阈值，低于此值时自动切换 |
+| `windsurf.autoSwitchEnabled` | boolean | false | ⚠️ 是否启用自动切换账号（实验性功能，不稳定，建议使用手动切换） |
+| `windsurf.autoSwitchInterval` | number | 3600 | 自动切换间隔（秒），仅在启用自动切换时生效 |
+| `windsurf.balanceThreshold` | number | 10 | 余额阈值，低于此值时自动切换账号（仅在启用自动切换时生效） |
 
 ---
 
 ## 注意事项
 
-1. **补丁风险**：应用补丁会修改 Windsurf 扩展文件，请在了解风险后使用
-2. **账号安全**：账号信息存储在本地，请妥善保管
-3. **版本兼容**：Windsurf 更新后可能需要重新应用补丁
-4. **网络要求**：需要能够访问 Firebase 和 Windsurf API
+1. **平台支持**：
+   - ✅ **Windows**：完全支持，自动检测安装路径（包括自定义安装位置如 D:\Windsurf）
+   - ✅ **Linux**：完全支持，支持标准安装和 Server 模式
+   - ✅ **macOS**：完全支持
+   
+2. **账号切换建议**：
+   - ✅ **推荐使用手动切换**：稳定可靠，右键点击账号即可切换
+   - ⚠️ **不建议使用自动切换**：实验性功能，可能不稳定，默认已关闭
+   - 💡 **状态同步**：切换后会自动更新状态栏和视图
+
+3. **补丁风险**：应用补丁会修改 Windsurf 扩展文件，请在了解风险后使用
+
+4. **账号安全**：账号信息存储在本地，请妥善保管
+
+5. **版本兼容**：Windsurf 更新后可能需要重新应用补丁
+
+6. **网络要求**：需要能够访问 Firebase 和 Windsurf API
 
 ---
 
@@ -203,6 +285,96 @@ auto_windsurf/
 5. **责任免除**：作者不对因使用本软件而产生的任何直接或间接损失负责。
 
 **使用本项目即表示您已阅读并同意以上声明。**
+
+---
+
+## 开发者指南
+
+### 项目结构
+
+```
+windsurf-account-manager/
+├── src/
+│   ├── services/           # 核心服务
+│   │   ├── firebaseAuthService.ts      # Firebase 认证
+│   │   ├── windsurfApiService.ts       # Windsurf API 调用
+│   │   ├── windsurfAutoLoginService.ts # 自动登录服务
+│   │   └── windsurfPatchService.ts     # 补丁管理服务
+│   ├── views/              # 视图提供者
+│   │   ├── accountTreeProvider.ts      # 账号树视图
+│   │   └── statsTreeProvider.ts        # 统计树视图
+│   ├── accountManager.ts   # 账号管理器
+│   ├── apiUsageTracker.ts  # API 使用追踪
+│   ├── autoSwitcher.ts     # 自动切换器
+│   ├── balanceChecker.ts   # 余额检查器
+│   ├── extension.ts        # 扩展入口
+│   └── machineIdManager.ts # 机器 ID 管理
+├── resources/              # 资源文件
+├── releases/               # 发布版本
+├── package.json            # 扩展配置
+└── tsconfig.json           # TypeScript 配置
+```
+
+### 可用的 NPM 脚本
+
+```bash
+# 编译 TypeScript 代码
+npm run compile
+
+# 监听文件变化并自动编译
+npm run watch
+
+# 代码检查
+npm run lint
+
+# 运行测试
+npm run test
+
+# 打包扩展
+npm run package
+```
+
+### 调试扩展
+
+1. 在 VS Code / Windsurf 中打开项目
+2. 按 `F5` 启动调试
+3. 这会打开一个新的扩展开发宿主窗口
+4. 在新窗口中测试扩展功能
+5. 查看调试控制台的日志输出
+
+### 发布新版本
+
+1. **更新版本号**：
+```bash
+# 修改 package.json 中的 version 字段
+# 例如: "version": "1.0.1"
+```
+
+2. **编译并打包**：
+```bash
+npm run compile
+npm run package
+```
+
+3. **测试安装包**：
+```bash
+code --install-extension windsurf-account-manager-1.0.1.vsix
+```
+
+4. **发布到 releases 文件夹**：
+```bash
+cp windsurf-account-manager-1.0.1.vsix releases/
+```
+
+### 贡献指南
+
+欢迎提交 Issue 和 Pull Request！
+
+**提交 PR 前请确保**：
+- 代码通过 `npm run lint` 检查
+- 代码通过 `npm run compile` 编译
+- 添加必要的注释和文档
+- 测试功能正常工作
 
 ---
 

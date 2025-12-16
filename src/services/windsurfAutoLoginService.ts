@@ -23,11 +23,16 @@ export class WindsurfAutoLoginService {
      */
     public async switchAccount(account: WindsurfAccount): Promise<{ success: boolean; error?: string; apiKey?: string; apiServerUrl?: string }> {
         try {
+            console.log('[AutoLogin] 开始切换账号:', account.email);
+            
             // 1. 检查补丁状态
+            console.log('[AutoLogin] 检查补丁状态...');
             const isPatched = await this.patchService.isPatchApplied();
+            console.log('[AutoLogin] 补丁状态:', isPatched ? '已应用' : '未应用');
             
             if (!isPatched) {
                 // 2. 应用补丁
+                console.log('[AutoLogin] 开始应用补丁...');
                 const patchResult = await this.patchService.applyPatch();
                 
                 if (!patchResult.success) {

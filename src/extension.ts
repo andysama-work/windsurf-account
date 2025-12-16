@@ -123,11 +123,31 @@ export function activate(context: vscode.ExtensionContext) {
         }),
 
         // 切换到指定账号（供树视图使用）- 使用真实的 Cascade 切换
-        vscode.commands.registerCommand('windsurf.switchToAccount', async (accountId: string) => {
-            const account = accountManager.getAccount(accountId);
-            if (!account) {
+        vscode.commands.registerCommand('windsurf.switchToAccount', async (item: any) => {
+            console.log('[Extension] switchToAccount 被调用，参数类型:', typeof item, '参数:', item);
+            
+            // 处理不同类型的参数
+            let accountId: string;
+            if (typeof item === 'string') {
+                // 直接传入 accountId
+                accountId = item;
+            } else if (item && item.account) {
+                // 从树视图传入的 AccountTreeItem
+                accountId = item.account.id;
+            } else {
+                console.error('[Extension] 无效的参数:', item);
+                vscode.window.showErrorMessage('无法识别账号信息');
                 return;
             }
+
+            const account = accountManager.getAccount(accountId);
+            if (!account) {
+                console.error('[Extension] 找不到账号:', accountId);
+                vscode.window.showErrorMessage('找不到指定的账号');
+                return;
+            }
+
+            console.log('[Extension] 开始切换到账号:', account.email);
 
             // 使用新的自动登录服务进行真实切换
             await vscode.window.withProgress({
@@ -135,21 +155,36 @@ export function activate(context: vscode.ExtensionContext) {
                 title: `正在切换到账号 ${account.email}...`,
                 cancellable: false
             }, async () => {
-                const result = await autoLoginService.switchAccount(account);
-                
-                if (result.success) {
-                    // 更新账号状态和登录信息
-                    if (result.apiKey) {
-                        console.log(`[Extension] 保存 apiKey: ${result.apiKey.substring(0, 20)}...`);
-                        await accountManager.updateAccountLogin(account.id, result.apiKey, result.apiServerUrl);
+                try {
+                    const result = await autoLoginService.switchAccount(account);
+                    
+                    if (result.success) {
+                        // 更新账号状态和登录信息
+                        if (result.apiKey) {
+                            console.log(`[Extension] 保存 apiKey: ${result.apiKey.substring(0, 20)}...`);
+                            await accountManager.updateAccountLogin(account.id, result.apiKey, result.apiServerUrl);
+                        } else {
+                            console.log('[Extension] 警告: 切换成功但没有返回 apiKey');
+                        }
+                        await accountManager.setActiveAccount(account.id);
+                        
+                        // 刷新所有视图和状态
+                        accountTreeProvider.refresh();
+                        statsTreeProvider.refresh();
+                        
+                        // 刷新状态栏（如果 autoSwitcher 存在）
+                        if (autoSwitcher) {
+                            (autoSwitcher as any).updateStatusBar();
+                        }
+                        
+                        console.log('[Extension] 账号切换成功，状态已同步');
                     } else {
-                        console.log('[Extension] 警告: 切换成功但没有返回 apiKey');
+                        console.error('[Extension] 账号切换失败:', result.error);
+                        vscode.window.showErrorMessage(result.error || '切换失败');
                     }
-                    await accountManager.setActiveAccount(account.id);
-                    accountTreeProvider.refresh();
-                    statsTreeProvider.refresh();
-                } else {
-                    vscode.window.showErrorMessage(result.error || '切换失败');
+                } catch (error) {
+                    console.error('[Extension] 账号切换异常:', error);
+                    vscode.window.showErrorMessage(`切换失败: ${error}`);
                 }
             });
         }),

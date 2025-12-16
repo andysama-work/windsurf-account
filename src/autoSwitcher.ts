@@ -49,13 +49,18 @@ export class AutoSwitcher {
      */
     private loadState(): void {
         const config = vscode.workspace.getConfiguration('windsurf');
+        // 默认关闭自动切换功能（不稳定）
         this.isEnabled = config.get<boolean>('autoSwitchEnabled', false);
+        
+        // 如果配置中启用了，但我们想强制关闭，可以取消下面的注释
+        // this.isEnabled = false;
+        // config.update('autoSwitchEnabled', false, vscode.ConfigurationTarget.Global);
     }
 
     /**
      * 更新状态栏显示
      */
-    private updateStatusBar(): void {
+    public updateStatusBar(): void {
         const activeAccount = this.accountManager.getActiveAccount();
         const accountInfo = activeAccount ? activeAccount.email : '未登录';
         
@@ -74,6 +79,20 @@ export class AutoSwitcher {
      * 切换自动切换状态
      */
     async toggle(): Promise<void> {
+        // 如果要启用自动切换，先警告用户
+        if (!this.isEnabled) {
+            const confirm = await vscode.window.showWarningMessage(
+                '⚠️ 自动切换功能目前不稳定，可能导致账号切换失败或其他问题。\n\n建议使用手动切换账号功能。\n\n确定要启用吗？',
+                { modal: true },
+                '确定启用',
+                '取消'
+            );
+            
+            if (confirm !== '确定启用') {
+                return;
+            }
+        }
+        
         this.isEnabled = !this.isEnabled;
         
         const config = vscode.workspace.getConfiguration('windsurf');
@@ -81,10 +100,10 @@ export class AutoSwitcher {
 
         if (this.isEnabled) {
             this.start();
-            vscode.window.showInformationMessage('Windsurf 自动切换已启用');
+            vscode.window.showWarningMessage('⚠️ Windsurf 自动切换已启用（实验性功能）');
         } else {
             this.stop();
-            vscode.window.showInformationMessage('Windsurf 自动切换已关闭');
+            vscode.window.showInformationMessage('✅ Windsurf 自动切换已关闭');
         }
 
         this.updateStatusBar();
