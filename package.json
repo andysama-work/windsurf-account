@@ -3,13 +3,36 @@
   "displayName": "Windsurf Account Manager",
   "description": "自动管理 Windsurf 账号：批量导入、自动切换、重置机器码、余额查询、API使用量统计",
   "version": "1.0.0",
-  "publisher": "your-publisher-name",
+  "publisher": "aixiaoxin123",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aixiaoxin123/windsurf-account-manager"
+  },
+  "homepage": "https://github.com/aixiaoxin123/windsurf-account-manager#readme",
+  "bugs": {
+    "url": "https://github.com/aixiaoxin123/windsurf-account-manager/issues"
+  },
+  "license": "MIT",
+  "keywords": [
+    "windsurf",
+    "account",
+    "manager",
+    "codeium",
+    "ai",
+    "多账号",
+    "余额查询"
+  ],
   "engines": {
     "vscode": "^1.85.0"
   },
   "categories": [
-    "Other"
+    "Other",
+    "Snippets"
   ],
+  "galleryBanner": {
+    "color": "#1e1e1e",
+    "theme": "dark"
+  },
   "activationEvents": [
     "onStartupFinished"
   ],
