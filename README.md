@@ -47,8 +47,8 @@
 
 1. 克隆仓库：
 ```bash
-git clone https://github.com/YOUR_USERNAME/auto_windsurf.git
-cd auto_windsurf
+git clone https://github.com/aixiaoxin123/windsurf-account-manager.git
+cd windsurf-account-manager
 ```
 
 2. 安装依赖：
