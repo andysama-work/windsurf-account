@@ -244,6 +244,14 @@ SOFTWARE.
 
 ---
 
+## 💬 交流讨论
+
+有问题可以添加作者微信，一起交流讨论：
+
+![微信二维码](https://picgoxiaoxin-1309771418.cos.ap-shanghai.myqcloud.com/xiaoxin/202509251723625.jpeg)
+
+---
+
 ## 贡献
 
 欢迎提交 Issue 和 Pull Request！
