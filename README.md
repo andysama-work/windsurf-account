@@ -65,11 +65,13 @@ npm run compile
 
 4. 在 VS Code / Windsurf 中打开项目，按 `F5` 启动调试
 
-### 方式二：下载安装包
+### 方式二：从 GitHub Releases 下载
 
-1. 从 [releases](./releases/) 文件夹下载最新的 `.vsix` 安装包
+1. 访问 [GitHub Releases](https://github.com/aixiaoxin123/windsurf-account-manager/releases) 页面
 
-2. 在 VS Code / Windsurf 中安装：
+2. 下载最新版本的 `.vsix` 安装包
+
+3. 在 VS Code / Windsurf 中安装：
    - 按 `Ctrl+Shift+P` 打开命令面板
    - 输入 `Extensions: Install from VSIX...`
    - 选择下载的 `.vsix` 文件
@@ -323,7 +325,8 @@ windsurf-account-manager/
 │   ├── extension.ts        # 扩展入口
 │   └── machineIdManager.ts # 机器 ID 管理
 ├── resources/              # 资源文件
-├── releases/               # 发布版本
+├── .github/workflows/      # GitHub Actions 工作流
+│   └── release.yml         # 自动发布 Release
 ├── package.json            # 扩展配置
 └── tsconfig.json           # TypeScript 配置
 ```
@@ -357,27 +360,28 @@ npm run package
 
 ### 发布新版本
 
+项目已配置 **GitHub Actions 自动发布**，只需更新版本号并推送即可：
+
 1. **更新版本号**：
 ```bash
 # 修改 package.json 中的 version 字段
-# 例如: "version": "1.0.1"
+# 例如: "version": "1.0.4"
 ```
 
-2. **编译并打包**：
+2. **提交并推送**：
 ```bash
-npm run compile
-npm run package
+git add package.json
+git commit -m "🔖 chore: 升级版本至 1.0.4"
+git push origin main
 ```
 
-3. **测试安装包**：
-```bash
-code --install-extension windsurf-account-manager-1.0.1.vsix
-```
+3. **自动发布**：
+   - GitHub Actions 检测到版本变化后自动触发
+   - 自动编译、打包 VSIX 文件
+   - 自动创建 Git 标签 `v1.0.4`
+   - 自动创建 GitHub Release 并上传 VSIX 文件
 
-4. **发布到 releases 文件夹**：
-```bash
-cp windsurf-account-manager-1.0.1.vsix releases/
-```
+> 💡 查看 [GitHub Actions 工作流](.github/workflows/release.yml) 了解详细配置
 
 ### 贡献指南
 
