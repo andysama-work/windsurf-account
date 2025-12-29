@@ -1,0 +1,95 @@
+name: 🚀 自动发布 Release
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'package.json'
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: 📥 检出代码
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: 🔍 检测版本变化
+        id: version
+        run: |
+          OLD=$(git show HEAD^:package.json 2>/dev/null | grep '"version"' | head -1 | sed 's/.*"\([^"]*\)".*/\1/' || echo "0.0.0")
+          NEW=$(grep '"version"' package.json | head -1 | sed 's/.*"\([^"]*\)".*/\1/')
+          echo "old=$OLD" >> $GITHUB_OUTPUT
+          echo "new=$NEW" >> $GITHUB_OUTPUT
+          if [ "$OLD" != "$NEW" ]; then
+            echo "changed=true" >> $GITHUB_OUTPUT
+            echo "✅ 版本已变化: $OLD -> $NEW"
+          else
+            echo "changed=false" >> $GITHUB_OUTPUT
+            echo "⏭️ 版本未变化: $NEW"
+          fi
+
+      - name: 🟢 配置 Node.js
+        if: steps.version.outputs.changed == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: 📦 安装依赖
+        if: steps.version.outputs.changed == 'true'
+        run: npm ci
+
+      - name: 🔨 编译项目
+        if: steps.version.outputs.changed == 'true'
+        run: npm run compile
+
+      - name: 📦 打包 VSIX
+        if: steps.version.outputs.changed == 'true'
+        run: |
+          npm install -g @vscode/vsce
+          vsce package
+          echo "VSIX_FILE=$(ls *.vsix)" >> $GITHUB_ENV
+
+      - name: 🏷️ 创建 Git 标签
+        if: steps.version.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag -a "v${{ steps.version.outputs.new }}" -m "Release v${{ steps.version.outputs.new }}"
+          git push origin "v${{ steps.version.outputs.new }}"
+
+      - name: 🚀 创建 GitHub Release
+        if: steps.version.outputs.changed == 'true'
+        uses: softprops/action-gh-release@v1
+        with:
+          tag_name: v${{ steps.version.outputs.new }}
+          name: 🎉 Release v${{ steps.version.outputs.new }}
+          body: |
+            ## 📦 Windsurf Account Manager v${{ steps.version.outputs.new }}
+            
+            ### 📥 安装方式
+            
+            1. 下载下方的 `.vsix` 文件
+            2. 在 VSCode/Windsurf 中按 `Ctrl+Shift+P`
+            3. 输入 `Install from VSIX`
+            4. 选择下载的文件安装
+            
+            ---
+            
+            > 🔄 从 v${{ steps.version.outputs.old }} 升级
+          files: ${{ env.VSIX_FILE }}
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: ✅ 完成
+        if: steps.version.outputs.changed == 'true'
+        run: |
+          echo "🎉 Release v${{ steps.version.outputs.new }} 发布成功！"
+          echo "📦 VSIX 文件: ${{ env.VSIX_FILE }}"

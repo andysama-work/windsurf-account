@@ -1,8 +1,8 @@
-import * as vscode from 'vscode';
-import * as fs from 'fs';
-import * as path from 'path';
-import * as os from 'os';
 import { execSync } from 'child_process';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import * as vscode from 'vscode';
 
 /**
  * Windsurf 补丁服务
@@ -13,7 +13,7 @@ export class WindsurfPatchService {
     private readonly PATCH_MARKER = 'handleAuthTokenWithShit';
     private readonly CUSTOM_COMMAND = 'windsurf.provideAuthTokenToAuthProviderWithShit';
 
-    constructor(private context: vscode.ExtensionContext) {}
+    constructor(private context: vscode.ExtensionContext) { }
 
     /**
      * 通过进程路径检测 Windsurf 安装目录
@@ -22,7 +22,7 @@ export class WindsurfPatchService {
         try {
             const platform = os.platform();
             let command = '';
-            
+
             if (platform === 'win32') {
                 // Windows: 使用 PowerShell 获取 Windsurf 进程路径
                 command = 'powershell -Command "Get-Process | Where-Object {$_.ProcessName -like \'*windsurf*\'} | Select-Object -First 1 -ExpandProperty Path"';
@@ -33,9 +33,9 @@ export class WindsurfPatchService {
                 // Linux
                 command = 'ps aux | grep -i windsurf | grep -v grep | awk \'{print $11}\' | head -n 1';
             }
-            
+
             const processPath = execSync(command, { encoding: 'utf-8' }).trim();
-            
+
             if (processPath && fs.existsSync(processPath)) {
                 // 从进程路径提取安装目录
                 // 例如: D:\Windsurf\Windsurf.exe -> D:\Windsurf
@@ -47,14 +47,58 @@ export class WindsurfPatchService {
             // 检测失败，继续使用默认路径
             console.log('⚠️ 无法通过进程检测 Windsurf 路径:', error);
         }
-        
+
         return null;
     }
 
-    private static readonly ORIGINAL_HANDLE_AUTH_TOKEN = 'async handleAuthToken(A){const e=await(0,Q.registerUser)(A),{apiKey:t,name:i}=e,o=(0,B.getApiServerUrl)(e.apiServerUrl);if(!t)throw new s.AuthMalformedLanguageServerResponseError("Auth login failure: empty api_key");if(!i)throw new s.AuthMalformedLanguageServerResponseError("Auth login failure: empty name");const r={id:(0,g.v4)(),accessToken:t,account:{label:i,id:i},scopes:[]};return await this.context.secrets.store(u.sessionsSecretKey,JSON.stringify([r])),await this.context.globalState.update("apiServerUrl",o),(0,n.isString)(o)&&!(0,n.isEmpty)(o)&&o!==I.LanguageServerClient.getInstance().apiServerUrl&&await I.LanguageServerClient.getInstance().restart(o),this._sessionChangeEmitter.fire({added:[r],removed:[],changed:[]}),r}';
-    private static readonly NEW_HANDLE_AUTH_TOKEN_WITH_SHIT = 'async handleAuthTokenWithShit(A){const{apiKey:t,name:i}=A,o=(0,B.getApiServerUrl)(A.apiServerUrl);if(!t)throw new s.AuthMalformedLanguageServerResponseError("Auth login failure: empty api_key");if(!i)throw new s.AuthMalformedLanguageServerResponseError("Auth login failure: empty name");const r={id:(0,g.v4)(),accessToken:t,account:{label:i,id:i},scopes:[]};return await this.context.secrets.store(u.sessionsSecretKey,JSON.stringify([r])),await this.context.globalState.update("apiServerUrl",o),(0,n.isString)(o)&&!(0,n.isEmpty)(o)&&o!==I.LanguageServerClient.getInstance().apiServerUrl&&await I.LanguageServerClient.getInstance().restart(o),this._sessionChangeEmitter.fire({added:[r],removed:[],changed:[]}),r}';
-    private static readonly ORIGINAL_COMMAND_REGISTRATION = 'A.subscriptions.push(s.commands.registerCommand(t.PROVIDE_AUTH_TOKEN_TO_AUTH_PROVIDER,async A=>{try{return{session:await e.handleAuthToken(A),error:void 0}}catch(A){return A instanceof a.WindsurfError?{error:A.errorMetadata}:{error:C.WindsurfExtensionMetadata.getInstance().errorCodes.GENERIC_ERROR}}}),s.commands.registerCommand(t.LOGIN_WITH_REDIRECT,async(A,e)=>await(0,m.getAuthSession)({promptLoginIfNone:!0,shouldRegisterNewUser:A,fromOnboarding:e})),s.commands.registerCommand(t.LOGIN_WITH_AUTH_TOKEN,()=>{e.provideAuthToken()}),s.commands.registerCommand(t.CANCEL_LOGIN,()=>{w.WindsurfAuthProvider.getInstance().forceCancellation()}),s.commands.registerCommand(t.LOGOUT,async()=>{const A=w.WindsurfAuthProvider.getInstance(),e=await A.getSessions();e.length>0&&await A.removeSession(e[0].id)})),';
-    private static readonly NEW_COMMAND_REGISTRATION = 'A.subscriptions.push(s.commands.registerCommand("windsurf.provideAuthTokenToAuthProviderWithShit",async A=>{try{return{session:await e.handleAuthTokenWithShit(A),error:void 0}}catch(A){return A instanceof a.WindsurfError?{error:A.errorMetadata}:{error:C.WindsurfExtensionMetadata.getInstance().errorCodes.GENERIC_ERROR}}})),';
+
+    /**
+     * 从原始 handleAuthToken 函数中提取变量名并生成补丁代码
+     */
+    private extractAndGeneratePatch(content: string): { originalFunc: string; patchFunc: string; commandPatch: string } | null {
+        // 查找 handleAuthToken 函数的开始位置
+        const funcStart = content.indexOf('async handleAuthToken(A){');
+        if (funcStart === -1) {
+            console.error('[Patch] 未找到 handleAuthToken 函数');
+            return null;
+        }
+
+        // 找到函数的结束位置
+        let braceCount = 0;
+        let started = false;
+        let funcEnd = funcStart;
+        for (let i = funcStart; i < content.length && i < funcStart + 2000; i++) {
+            if (content[i] === '{') { braceCount++; started = true; }
+            if (content[i] === '}') { braceCount--; }
+            if (started && braceCount === 0) {
+                funcEnd = i + 1;
+                break;
+            }
+        }
+
+        const originalFunc = content.substring(funcStart, funcEnd);
+        console.log('[Patch] 找到原始函数，长度:', originalFunc.length);
+
+        // 使用正则提取变量名
+        // 格式: async handleAuthToken(A){const e=await(0,X.registerUser)(A),{apiKey:t,name:Y}=e,Z=(0,B.getApiServerUrl)...
+        const varMatch = originalFunc.match(/async handleAuthToken\(A\)\{const e=await\(0,([A-Za-z]+)\.registerUser\)\(A\),\{apiKey:t,name:([a-z])\}=e,([a-z])=\(0,B\.getApiServerUrl\)\(e\.apiServerUrl\).*?const ([A-Za-z])=\{id:\(0,([a-z])\.v4\)\(\).*?\(0,([a-z])\.isString\).*?([A-Za-z])\.LanguageServerClient/s);
+
+        if (!varMatch) {
+            console.error('[Patch] 无法解析变量名');
+            return null;
+        }
+
+        const [, registerUserVar, nameVar, apiServerVar, sessionVar, uuidVar, stringUtilVar, lsClientVar] = varMatch;
+        console.log('[Patch] 提取的变量名:', { registerUserVar, nameVar, apiServerVar, sessionVar, uuidVar, stringUtilVar, lsClientVar });
+
+        // 生成新的 handleAuthTokenWithShit 函数，使用提取的变量名
+        const patchFunc = `async handleAuthTokenWithShit(A){const{apiKey:t,name:${nameVar}}=A,${apiServerVar}=(0,B.getApiServerUrl)(A.apiServerUrl);if(!t)throw new s.AuthMalformedLanguageServerResponseError("Auth login failure: empty api_key");if(!${nameVar})throw new s.AuthMalformedLanguageServerResponseError("Auth login failure: empty name");const ${sessionVar}={id:(0,${uuidVar}.v4)(),accessToken:t,account:{label:${nameVar},id:${nameVar}},scopes:[]};return await this.context.secrets.store(u.sessionsSecretKey,JSON.stringify([${sessionVar}])),await this.context.globalState.update("apiServerUrl",${apiServerVar}),(0,${stringUtilVar}.isString)(${apiServerVar})&&!(0,${stringUtilVar}.isEmpty)(${apiServerVar})&&${apiServerVar}!==${lsClientVar}.LanguageServerClient.getInstance().apiServerUrl&&await ${lsClientVar}.LanguageServerClient.getInstance().restart(${apiServerVar}),this._sessionChangeEmitter.fire({added:[${sessionVar}],removed:[],changed:[]}),${sessionVar}}`;
+
+        // 生成命令注册补丁
+        const commandPatch = `A.subscriptions.push(s.commands.registerCommand("windsurf.provideAuthTokenToAuthProviderWithShit",async A=>{try{return{session:await e.handleAuthTokenWithShit(A),error:void 0}}catch(A){return A instanceof a.WindsurfError?{error:A.errorMetadata}:{error:C.WindsurfExtensionMetadata.getInstance().errorCodes.GENERIC_ERROR}}})),`;
+
+        return { originalFunc, patchFunc, commandPatch };
+    }
 
     /**
      * 获取 Windsurf 扩展路径
@@ -67,7 +111,7 @@ export class WindsurfPatchService {
             const localAppData = process.env.LOCALAPPDATA || '';
             const appData = process.env.APPDATA || '';
             const userProfile = process.env.USERPROFILE || os.homedir();
-            
+
             // 首先尝试通过进程检测安装路径
             const detectedPath = this.detectWindsurfInstallPath();
             if (detectedPath) {
@@ -78,7 +122,7 @@ export class WindsurfPatchService {
                     return result;
                 }
             }
-            
+
             // 尝试 Windsurf Server 模式（扫描 bin 目录）- 用于远程开发
             const windsurfServerPath = path.join(userProfile, '.windsurf-server', 'bin');
             if (fs.existsSync(windsurfServerPath)) {
@@ -95,7 +139,7 @@ export class WindsurfPatchService {
                     // 继续尝试其他路径
                 }
             }
-            
+
             basePaths = [
                 // 标准安装路径
                 path.join(localAppData, 'Programs', 'Windsurf', 'resources', 'app', 'extensions'),
@@ -121,7 +165,7 @@ export class WindsurfPatchService {
         } else {
             // Linux: 尝试多个可能的路径
             const homeDir = os.homedir();
-            
+
             // 首先尝试 Windsurf Server 模式（扫描 bin 目录）
             const binPath = path.join(homeDir, '.windsurf-server', 'bin');
             if (fs.existsSync(binPath)) {
@@ -138,7 +182,7 @@ export class WindsurfPatchService {
                     // 继续尝试其他路径
                 }
             }
-            
+
             // 其他可能的路径
             basePaths = [
                 path.join(homeDir, '.windsurf-server', 'extensions'),
@@ -167,14 +211,14 @@ export class WindsurfPatchService {
         }
 
         // 如果都没找到，抛出详细错误
-        const errorMessage = 
+        const errorMessage =
             `❌ 未找到 Windsurf 扩展文件\n\n` +
             `已检查以下路径:\n${checkedPaths.join('\n')}\n\n` +
             `请尝试以下操作:\n` +
             `1. 确认 Windsurf 已正确安装\n` +
             `2. 使用命令 "搜索 Windsurf 扩展路径" 来查找扩展文件\n` +
             `3. 如果找到文件，请报告路径以便改进检测逻辑`;
-        
+
         console.error(errorMessage);
         throw new Error(errorMessage);
     }
@@ -189,18 +233,18 @@ export class WindsurfPatchService {
             }
 
             const dirs = fs.readdirSync(basePath);
-            
+
             // 查找 codeium.windsurf-* 或 windsurf 目录
-            const windsurfDir = dirs.find(dir => 
+            const windsurfDir = dirs.find(dir =>
                 dir.startsWith('codeium.windsurf-') || dir === 'windsurf'
             );
-            
+
             if (!windsurfDir) {
                 return null;
             }
 
             const extensionPath = path.join(basePath, windsurfDir, 'dist', 'extension.js');
-            
+
             if (fs.existsSync(extensionPath)) {
                 console.log(`找到 Windsurf 扩展: ${extensionPath}`);
                 return extensionPath;
@@ -219,9 +263,9 @@ export class WindsurfPatchService {
         try {
             this.extensionPath = this.getWindsurfExtensionPath();
             const content = fs.readFileSync(this.extensionPath, 'utf-8');
-            
+
             return content.includes(this.PATCH_MARKER) &&
-                   content.includes(this.CUSTOM_COMMAND);
+                content.includes(this.CUSTOM_COMMAND);
         } catch (error) {
             console.error('检查补丁状态失败:', error);
             return false;
@@ -252,28 +296,32 @@ export class WindsurfPatchService {
             let modified = false;
 
             if (!alreadyPatched) {
-                const handleIdx = content.indexOf(WindsurfPatchService.ORIGINAL_HANDLE_AUTH_TOKEN);
-                if (handleIdx !== -1) {
-                    const insertPos1 = handleIdx + WindsurfPatchService.ORIGINAL_HANDLE_AUTH_TOKEN.length;
-                    content = content.substring(0, insertPos1) +
-                             WindsurfPatchService.NEW_HANDLE_AUTH_TOKEN_WITH_SHIT +
-                             content.substring(insertPos1);
-                    modified = true;
-                } else {
-                    const patchCode = WindsurfPatchService.NEW_HANDLE_AUTH_TOKEN_WITH_SHIT;
-                    content = this.injectPatch(content, patchCode);
-                    modified = true;
+                // 使用动态方法提取变量名并生成补丁
+                const patchData = this.extractAndGeneratePatch(content);
+                if (!patchData) {
+                    return { success: false, error: '无法解析 Windsurf 代码结构，当前版本不兼容' };
                 }
 
-                const cmdIdx = content.indexOf(WindsurfPatchService.ORIGINAL_COMMAND_REGISTRATION);
-                if (cmdIdx !== -1) {
-                    const insertPos2 = cmdIdx + WindsurfPatchService.ORIGINAL_COMMAND_REGISTRATION.length;
-                    content = content.substring(0, insertPos2) +
-                             WindsurfPatchService.NEW_COMMAND_REGISTRATION +
-                             content.substring(insertPos2);
+                // 在原始函数后插入新函数
+                const funcEnd = content.indexOf(patchData.originalFunc) + patchData.originalFunc.length;
+                if (funcEnd > patchData.originalFunc.length) {
+                    content = content.substring(0, funcEnd) + patchData.patchFunc + content.substring(funcEnd);
                     modified = true;
+                    console.log('[Patch] 已插入 handleAuthTokenWithShit 函数');
                 } else {
-                    return { success: false, error: '无法定位 Windsurf 命令注册位置，当前版本不兼容' };
+                    return { success: false, error: '无法定位 handleAuthToken 函数位置' };
+                }
+
+                // 查找命令注册位置并插入新命令
+                const cmdPattern = /A\.subscriptions\.push\(s\.commands\.registerCommand\(t\.PROVIDE_AUTH_TOKEN_TO_AUTH_PROVIDER,async A=>\{try\{return\{session:await e\.handleAuthToken\(A\),error:void 0\}\}catch\(A\)\{return A instanceof a\.WindsurfError\?\{error:A\.errorMetadata\}:\{error:C\.WindsurfExtensionMetadata\.getInstance\(\)\.errorCodes\.GENERIC_ERROR\}\}\}\),/;
+                const cmdMatch = content.match(cmdPattern);
+                if (cmdMatch && cmdMatch.index !== undefined) {
+                    const insertPos = cmdMatch.index + cmdMatch[0].length;
+                    content = content.substring(0, insertPos) + patchData.commandPatch + content.substring(insertPos);
+                    modified = true;
+                    console.log('[Patch] 已插入自定义命令注册');
+                } else {
+                    return { success: false, error: '无法定位命令注册位置，当前版本不兼容' };
                 }
             }
 
@@ -286,7 +334,7 @@ export class WindsurfPatchService {
             const beforeReplace = content;
             const userSpecificPath = '(()=>{const p=(0,i.tmpdir)()+"/windsurf-"+((process.env.USER||process.env.USERNAME)||"unknown");try{require("fs").mkdirSync(p,{recursive:true})}catch(e){}return p})()';
             content = content.split('l=(0,i.tmpdir)()').join('l=' + userSpecificPath);
-            
+
             if (content !== beforeReplace) {
                 modified = true;
                 console.log('[WindsurfPatch] 已修改 unleash backupPath 为用户特定目录');
@@ -313,7 +361,7 @@ async handleAuthTokenWithShit(A){const{apiKey:t,name:i,apiServerUrl:n}=A;const r
     private injectPatch(content: string, patchCode: string): string {
         const marker = 'async handleAuthToken(';
         const index = content.indexOf(marker);
-        
+
         if (index === -1) {
             throw new Error('未找到注入点');
         }
@@ -357,22 +405,22 @@ async handleAuthTokenWithShit(A){const{apiKey:t,name:i,apiServerUrl:n}=A;const r
         const results: string[] = [];
         const homeDir = os.homedir();
         const platform = os.platform();
-        
+
         // 搜索路径
         let searchPaths: string[] = [];
-        
+
         if (platform === 'win32') {
             const localAppData = process.env.LOCALAPPDATA || '';
             const appData = process.env.APPDATA || '';
             const userProfile = process.env.USERPROFILE || homeDir;
-            
+
             // 首先尝试通过进程检测
             const detectedPath = this.detectWindsurfInstallPath();
             if (detectedPath) {
                 console.log(`✅ 通过进程检测到路径: ${detectedPath}`);
                 searchPaths.push(detectedPath);
             }
-            
+
             searchPaths.push(
                 path.join(localAppData, 'Programs', 'Windsurf'),
                 path.join(userProfile, '.windsurf-server'),
@@ -430,10 +478,10 @@ async handleAuthTokenWithShit(A){const{apiKey:t,name:i,apiServerUrl:n}=A;const r
 
             for (const item of items) {
                 const fullPath = path.join(dir, item);
-                
+
                 try {
                     const stat = fs.statSync(fullPath);
-                    
+
                     if (stat.isDirectory()) {
                         // 如果是 codeium.windsurf-* 或 windsurf 目录，检查是否有 dist/extension.js
                         if (item.startsWith('codeium.windsurf-') || item === 'windsurf') {

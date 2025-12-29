@@ -1,6 +1,6 @@
 import axios from 'axios';
-import * as tunnel from 'tunnel';
 import * as https from 'https';
+import * as tunnel from 'tunnel';
 import { FirebaseAuthService } from './firebaseAuthService';
 
 /**
@@ -8,7 +8,7 @@ import { FirebaseAuthService } from './firebaseAuthService';
  * 用于调用 Windsurf 的注册/登录 API
  */
 export class WindsurfApiService {
-    private static readonly REGISTER_API_URL = 'https://register.windsurf.com';
+    private static readonly REGISTER_API_URL = 'https://api.codeium.com';
     private static readonly API_SERVER_URL = 'https://server.codeium.com';
 
     private static getHttpsAgent(): https.Agent | undefined {
@@ -44,14 +44,14 @@ export class WindsurfApiService {
             // Windsurf 使用 Connect RPC 协议，这里用 HTTP 模拟
             const httpsAgent = this.getHttpsAgent();
             const response = await axios.post(
-                `${this.REGISTER_API_URL}/exa.seat_management_pb.SeatManagementService/RegisterUser`,
+                `${this.REGISTER_API_URL}/register_user/`,
                 {
                     firebase_id_token: firebaseIdToken
                 },
                 {
                     headers: {
                         'Content-Type': 'application/json',
-                        'Connect-Protocol-Version': '1'
+                        'Accept': 'application/json'
                     },
                     proxy: false,
                     ...(httpsAgent && { httpsAgent })
@@ -62,7 +62,7 @@ export class WindsurfApiService {
             const apiKey = response.data.api_key || response.data.apiKey;
             const name = response.data.name;
             const apiServerUrl = response.data.api_server_url || response.data.apiServerUrl;
-            
+
             if (apiKey) {
                 return {
                     success: true,
@@ -79,10 +79,10 @@ export class WindsurfApiService {
 
         } catch (error: any) {
             let errorMessage = 'Windsurf注册失败';
-            
+
             console.error('[WindsurfAPI] 注册错误:', error.message);
             console.error('[WindsurfAPI] 响应数据:', JSON.stringify(error.response?.data || {}));
-            
+
             if (error.response?.data?.message) {
                 errorMessage = `Windsurf: ${error.response.data.message}`;
             } else if (error.response?.data?.code) {
@@ -111,7 +111,7 @@ export class WindsurfApiService {
     }> {
         // 1. 使用 Firebase Auth 获取 ID Token
         const firebaseResult = await FirebaseAuthService.signInWithEmailPassword(email, password);
-        
+
         if (!firebaseResult.success || !firebaseResult.idToken) {
             return {
                 success: false,
@@ -121,7 +121,7 @@ export class WindsurfApiService {
 
         // 2. 使用 ID Token 调用 Windsurf registerUser API
         const registerResult = await this.registerUser(firebaseResult.idToken);
-        
+
         if (!registerResult.success) {
             return {
                 success: false,

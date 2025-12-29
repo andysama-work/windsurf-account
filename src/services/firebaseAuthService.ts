@@ -1,6 +1,6 @@
 import axios from 'axios';
-import * as tunnel from 'tunnel';
 import * as https from 'https';
+import * as tunnel from 'tunnel';
 
 /**
  * Firebase Auth 服务
@@ -50,14 +50,14 @@ export class FirebaseAuthService {
             console.log('[FirebaseAuth] 正在从官网动态获取 API Key...');
             // 获取登录页面的 JS 文件列表
             const pageResp = await axios.get('https://windsurf.com/account/login', config);
-            
+
             // 提取所有 JS 文件路径（包括 chunks 和其他目录）
             const jsFiles = pageResp.data.match(/\/_next\/static\/[^"'\s]+\.js/g) || [];
-            
+
             for (const jsPath of jsFiles) {
                 try {
                     const jsResp = await axios.get(`https://windsurf.com${jsPath}`, config);
-                    
+
                     // 查找 Firebase API Key 模式
                     const match = jsResp.data.match(apiKeyPattern);
                     if (match) {
@@ -93,7 +93,7 @@ export class FirebaseAuthService {
         error?: string;
     }> {
         const httpsAgent = this.getHttpsAgent();
-        
+
         // 尝试使用当前 Key 登录（优先备用 Key）
         const tryLogin = async (apiKey: string) => {
             return axios.post(
@@ -101,11 +101,13 @@ export class FirebaseAuthService {
                 {
                     email,
                     password,
-                    returnSecureToken: true
+                    returnSecureToken: true,
+                    clientType: 'CLIENT_TYPE_WEB'
                 },
                 {
                     headers: {
-                        'Content-Type': 'application/json'
+                        'Content-Type': 'application/json',
+                        'Origin': 'https://windsurf.com'
                     },
                     proxy: false,
                     ...(httpsAgent && { httpsAgent })
@@ -117,7 +119,7 @@ export class FirebaseAuthService {
             // 第一次尝试：使用当前 Key（备用 Key 或缓存的动态 Key）
             let apiKey = this.getCurrentApiKey();
             let response;
-            
+
             try {
                 response = await tryLogin(apiKey);
             } catch (firstError: any) {
@@ -151,10 +153,10 @@ export class FirebaseAuthService {
 
         } catch (error: any) {
             let errorMessage = 'Firebase登录失败';
-            
+
             console.error('[FirebaseAuth] 登录错误:', error.message);
             console.error('[FirebaseAuth] 响应数据:', JSON.stringify(error.response?.data || {}));
-            
+
             if (error.response?.data?.error?.message) {
                 const msg = error.response.data.error.message;
                 if (msg === 'EMAIL_NOT_FOUND') {

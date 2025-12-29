@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
-import { WindsurfPatchService } from './windsurfPatchService';
-import { WindsurfApiService } from './windsurfApiService';
 import { WindsurfAccount } from '../types';
+import { WindsurfApiService } from './windsurfApiService';
+import { WindsurfPatchService } from './windsurfPatchService';
 
 /**
  * Windsurf 自动登录服务
@@ -24,17 +24,17 @@ export class WindsurfAutoLoginService {
     public async switchAccount(account: WindsurfAccount): Promise<{ success: boolean; error?: string; apiKey?: string; apiServerUrl?: string }> {
         try {
             console.log('[AutoLogin] 开始切换账号:', account.email);
-            
+
             // 1. 检查补丁状态
             console.log('[AutoLogin] 检查补丁状态...');
             const isPatched = await this.patchService.isPatchApplied();
             console.log('[AutoLogin] 补丁状态:', isPatched ? '已应用' : '未应用');
-            
+
             if (!isPatched) {
                 // 2. 应用补丁
                 console.log('[AutoLogin] 开始应用补丁...');
                 const patchResult = await this.patchService.applyPatch();
-                
+
                 if (!patchResult.success) {
                     return {
                         success: false,
@@ -70,25 +70,34 @@ export class WindsurfAutoLoginService {
             // 4. 获取真实的 API Key（如果没有的话）
             let apiKey = account.apiKey;
             let apiServerUrl = account.apiServerUrl || 'https://server.codeium.com';
-            
+
             if (!apiKey && account.password) {
                 // 使用邮箱密码登录获取真实的 API Key
+                console.log('[AutoLogin] 开始通过邮箱密码获取 API Key...');
                 const loginResult = await WindsurfApiService.loginWithEmailPassword(
                     account.email,
                     account.password
                 );
-                
+
+                console.log('[AutoLogin] 登录结果:', JSON.stringify({
+                    success: loginResult.success,
+                    hasApiKey: !!loginResult.apiKey,
+                    apiServerUrl: loginResult.apiServerUrl,
+                    error: loginResult.error
+                }));
+
                 if (!loginResult.success) {
                     return {
                         success: false,
                         error: `登录失败: ${loginResult.error}`
                     };
                 }
-                
+
                 apiKey = loginResult.apiKey;
                 apiServerUrl = loginResult.apiServerUrl || apiServerUrl;
+                console.log('[AutoLogin] 成功获取 API Key:', apiKey?.substring(0, 20) + '...');
             }
-            
+
             if (!apiKey) {
                 return {
                     success: false,
@@ -102,11 +111,52 @@ export class WindsurfAutoLoginService {
                 apiServerUrl: apiServerUrl
             };
 
+            console.log('[AutoLogin] 准备执行自定义命令:', this.CUSTOM_COMMAND);
+            console.log('[AutoLogin] 凭据:', JSON.stringify({
+                hasApiKey: !!credentials.apiKey,
+                name: credentials.name,
+                apiServerUrl: credentials.apiServerUrl
+            }));
+
             try {
-                await vscode.commands.executeCommand(this.CUSTOM_COMMAND, credentials);
-                
+                // 检查命令是否存在
+                const commands = await vscode.commands.getCommands(true);
+                const commandExists = commands.includes(this.CUSTOM_COMMAND);
+                console.log('[AutoLogin] 自定义命令是否存在:', commandExists);
+
+                if (!commandExists) {
+                    console.error('[AutoLogin] 自定义命令不存在，补丁可能未生效');
+                    return {
+                        success: false,
+                        error: '补丁未生效，请重启 Windsurf 后重试'
+                    };
+                }
+
+                const result: any = await vscode.commands.executeCommand(this.CUSTOM_COMMAND, credentials);
+                console.log('[AutoLogin] 命令执行结果:', JSON.stringify(result));
+
+                // 检查命令执行结果
+                if (result && result.error) {
+                    console.error('[AutoLogin] 命令返回错误:', result.error);
+                    return {
+                        success: false,
+                        error: `凭据注入失败: ${JSON.stringify(result.error)}`
+                    };
+                }
+
                 // 等待会话更新
                 await this.delay(1500);
+
+                // 尝试触发 Language Server 重启
+                try {
+                    console.log('[AutoLogin] 尝试刷新认证会话...');
+                    await vscode.commands.executeCommand('windsurf.refreshAuthenticationSession');
+                } catch (e) {
+                    console.log('[AutoLogin] refreshAuthenticationSession 命令不存在或失败');
+                }
+
+                // 再等待一下让 Language Server 重启
+                await this.delay(1000);
 
                 vscode.window.showInformationMessage(
                     `✅ 已切换到账号: ${account.email}`
@@ -114,11 +164,11 @@ export class WindsurfAutoLoginService {
 
                 return { success: true, apiKey: apiKey, apiServerUrl: apiServerUrl };
 
-            } catch (error) {
-                // 如果自定义命令不存在，说明补丁未生效
+            } catch (error: any) {
+                console.error('[AutoLogin] 命令执行失败:', error.message || error);
                 return {
                     success: false,
-                    error: '补丁未生效，请重启 Windsurf 后重试'
+                    error: `命令执行失败: ${error.message || error}`
                 };
             }
 
@@ -163,7 +213,7 @@ export class WindsurfAutoLoginService {
         try {
             // 尝试获取当前会话
             const session = await vscode.authentication.getSession('codeium', [], { createIfNone: false });
-            
+
             if (session) {
                 return {
                     isLoggedIn: true,
