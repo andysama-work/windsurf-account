@@ -2,7 +2,7 @@
   "name": "windsurf-account-manager",
   "displayName": "Windsurf Account Manager",
   "description": "自动管理 Windsurf 账号：批量导入、自动切换、重置机器码、余额查询、API使用量统计",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "publisher": "aixiaoxin123",
   "repository": {
     "type": "git",
